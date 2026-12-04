@@ -6,11 +6,12 @@ const Ctx = createContext(null);
 export function AuthProvider({ children }) {
   const [usuario, setUsuario] = useState(null);
   const [cargando, setCargando] = useState(Boolean(getToken()));
+  const [correoActivo, setCorreoActivo] = useState(false);
 
   useEffect(() => {
     if (!getToken()) return;
     api('/auth/yo')
-      .then((r) => { setUsuario(r.usuario); evento('visita'); })
+      .then((r) => { setUsuario(r.usuario); setCorreoActivo(Boolean(r.correo_activo)); evento('visita'); })
       .catch(() => setToken(null))
       .finally(() => setCargando(false));
   }, []);
@@ -19,6 +20,7 @@ export function AuthProvider({ children }) {
     setToken(token);
     setUsuario(u);
     evento('visita');
+    api('/auth/yo').then((r) => setCorreoActivo(Boolean(r.correo_activo))).catch(() => {});
   }, []);
 
   const salir = useCallback(() => {
@@ -26,7 +28,7 @@ export function AuthProvider({ children }) {
     setUsuario(null);
   }, []);
 
-  return <Ctx.Provider value={{ usuario, setUsuario, entrar, salir, cargando }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ usuario, setUsuario, entrar, salir, cargando, correoActivo }}>{children}</Ctx.Provider>;
 }
 
 export const useAuth = () => useContext(Ctx);

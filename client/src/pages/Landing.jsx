@@ -30,7 +30,7 @@ export default function Landing() {
       </header>
       <section className="hero">
         <div className="hero-texto">
-          <span className="etiqueta">Para estudiantes que trabajan</span>
+          <span className="etiqueta">Para estudiantes que trabajan · Versión 2</span>
           <h1>Estudia y trabaja <span>sin perder el semestre</span></h1>
           <p>RutaU convierte tus turnos de trabajo y tus fechas de entrega en un plan de estudio semanal realista,
             te avisa antes de que te atrases y se reorganiza cuando te cambian el turno.</p>
@@ -65,8 +65,18 @@ export default function Landing() {
           </article>
         ))}
       </section>
+      <section className="novedades">
+        <h2>Nuevo en la versión 2</h2>
+        <p>Hicimos estos cambios con lo que nos dijeron los estudiantes que probaron RutaU:</p>
+        <ul>
+          <li><b>Tutorial de un minuto</b> y explicaciones de cada término (semáforo, turno rotativo, check-in).</li>
+          <li><b>Calendario del aula virtual conectado</b>: pegas el enlace una vez y tus materias y entregas llegan solas.</li>
+          <li><b>Avisos en el celular</b> además de la campana y del correo, que ahora se confirma al registrarte.</li>
+          <li><b>Horas a tu medida</b> para cada entrega, <b>modo oscuro</b> y el horario con el mismo dibujo de Mi semana.</li>
+        </ul>
+      </section>
       <footer className="landing-pie">
-        RutaU · MVP del proyecto de Emprendimiento de Base Tecnológica · Politécnico Grancolombiano, 2026
+        RutaU 2.0 · Proyecto de Emprendimiento de Base Tecnológica · Politécnico Grancolombiano, 2026
       </footer>
     </div>
   );

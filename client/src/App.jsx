@@ -13,6 +13,7 @@ import Apoyos from './pages/Apoyos.jsx';
 import Encuesta from './pages/Encuesta.jsx';
 import Perfil from './pages/Perfil.jsx';
 import Admin from './pages/Admin.jsx';
+import Verificar from './pages/Verificar.jsx';
 
 function Privada({ children, admin = false }) {
   const { usuario, cargando } = useAuth();
@@ -29,6 +30,7 @@ export default function App() {
       <Route path="/" element={!cargando && usuario ? <Navigate to="/semana" replace /> : <Landing />} />
       <Route path="/ingresar" element={<Ingresar />} />
       <Route path="/registro" element={<Registro />} />
+      <Route path="/verificar" element={<Verificar />} />
       <Route path="/bienvenida" element={<Privada><Bienvenida /></Privada>} />
       <Route path="/semana" element={<Privada><Semana /></Privada>} />
       <Route path="/entregas" element={<Privada><Entregas /></Privada>} />

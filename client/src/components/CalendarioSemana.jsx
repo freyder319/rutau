@@ -17,7 +17,7 @@ function posicion(inicio, fin, diaBase) {
   return { top: ((a - iniDia) / 3600000) * ALTO, height: Math.max(14, ((b - a) / 3600000) * ALTO - 2) };
 }
 
-export default function CalendarioSemana({ semana, franjas, bloques, onBloque, ahora }) {
+export default function CalendarioSemana({ semana, franjas, bloques, onBloque, ahora, soloHorario = false }) {
   const [y, m, d] = semana.split('-').map(Number);
   const dias = Array.from({ length: 7 }, (_, i) => new Date(y, m - 1, d + i));
   const hoyIdx = dias.findIndex((x) => x.toDateString() === new Date().toDateString());
@@ -54,7 +54,7 @@ export default function CalendarioSemana({ semana, franjas, bloques, onBloque, a
                 if (!p) return null;
                 return (
                   <div key={`f${k}`} className={`cal-franja ${f.tipo}`} style={p} title={f.descripcion || f.tipo}>
-                    <span>{f.tipo === 'trabajo' ? 'Trabajo' : f.descripcion || 'Bloqueado'}</span>
+                    <span>{f.tipo === 'trabajo' ? (f.especifico ? 'Trabajo (turno cambiado)' : 'Trabajo') : f.descripcion || 'Bloqueado'}</span>
                   </div>
                 );
               })}
@@ -80,8 +80,9 @@ export default function CalendarioSemana({ semana, franjas, bloques, onBloque, a
       <div className="cal-leyenda">
         <span><i className="ley trabajo" /> Trabajo</span>
         <span><i className="ley bloqueo" /> Descanso / familia</span>
-        <span><i className="ley estudio" /> Bloque de estudio</span>
-        <span><i className="ley cumplido" /> Cumplido</span>
+        {!soloHorario && <span><i className="ley estudio" /> Bloque de estudio</span>}
+        {!soloHorario && <span><i className="ley cumplido" /> Cumplido</span>}
+        {soloHorario && <span><i className="ley libre" /> Tiempo libre</span>}
       </div>
     </div>
   );

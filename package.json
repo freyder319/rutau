@@ -1,6 +1,6 @@
 {
   "name": "rutau",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "description": "RutaU – MVP: plan de estudio semanal para estudiantes que trabajan y estudian",
   "scripts": {

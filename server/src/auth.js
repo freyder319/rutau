@@ -15,6 +15,9 @@ export function publico(u) {
     hora_inicio_dia: String(u.hora_inicio_dia).slice(0, 5), hora_fin_dia: String(u.hora_fin_dia).slice(0, 5),
     max_horas_dia: Number(u.max_horas_dia), descanso_post_turno_min: u.descanso_post_turno_min,
     recordatorios_correo: u.recordatorios_correo, creado_en: u.creado_en,
+    // Versión 2
+    correo_verificado: Boolean(u.correo_verificado_en), tutorial_visto: Boolean(u.tutorial_visto_en),
+    calendario_conectado: Boolean(u.ics_url),
   };
 }
 

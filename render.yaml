@@ -22,16 +22,13 @@ services:
         sync: false
       - key: APP_URL
         sync: false
-      - key: SMTP_HOST
-        sync: false
-      - key: SMTP_PORT
-        value: 587
-      - key: SMTP_USER
-        sync: false
-      - key: SMTP_PASS
+      # Versión 2: correos por la API HTTP de Brevo (el plan gratuito de Render bloquea los puertos SMTP)
+      - key: BREVO_API_KEY
         sync: false
       - key: MAIL_FROM
         sync: false
+      - key: V2_DESDE
+        value: 2026-12-03
 
 databases:
   - name: rutau-db

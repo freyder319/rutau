@@ -1,5 +1,5 @@
-// Service worker de RutaU: permite instalar la app y abrirla aunque la conexión sea inestable.
-const CACHE = 'rutau-v1';
+// Service worker de RutaU: permite instalar la app, abrirla con conexión inestable y (versión 2) recibir avisos en el celular.
+const CACHE = 'rutau-v2';
 const SHELL = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -23,4 +23,28 @@ self.addEventListener('fetch', (e) => {
     caches.open(CACHE).then((c) => c.put(e.request, copia));
     return resp;
   })));
+});
+
+// Versión 2: notificaciones push (recordatorios de 72 y 24 horas)
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { mensaje: e.data?.text() }; }
+  e.waitUntil(self.registration.showNotification(d.titulo || 'RutaU', {
+    body: d.mensaje || 'Tienes una entrega próxima.',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    tag: d.etiqueta || undefined,
+    data: { url: d.url || '/semana' },
+    lang: 'es-CO',
+  }));
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const destino = new URL(e.notification.data?.url || '/semana', self.location.origin).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((ventanas) => {
+    const abierta = ventanas.find((v) => v.url.startsWith(self.location.origin));
+    if (abierta) { abierta.navigate(destino); return abierta.focus(); }
+    return self.clients.openWindow(destino);
+  }));
 });

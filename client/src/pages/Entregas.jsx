@@ -55,7 +55,7 @@ export default function Entregas() {
             <p className="entrega-fecha"><Icono nombre="horario" size={16} /> {fechaHora(e.fecha_limite)} · <b>{relativo(e.fecha_limite)}</b></p>
             <div className="entrega-progreso">
               <div className="barra-fondo"><div style={{ width: `${Math.min(100, (e.horas_cumplidas / e.horas_estimadas) * 100)}%` }} /></div>
-              <small>{e.horas_cumplidas.toFixed(1)} de {Number(e.horas_estimadas)} h estudiadas · esfuerzo {ESFUERZOS[e.esfuerzo]?.nombre.toLowerCase()}</small>
+              <small>{e.horas_cumplidas.toFixed(1)} de {Number(e.horas_estimadas)} h estudiadas · {e.horas_ajustadas ? 'horas ajustadas por ti' : `esfuerzo ${ESFUERZOS[e.esfuerzo]?.nombre.toLowerCase()}`}</small>
             </div>
             <p className="motivo">{e.semaforo.motivo}</p>
             {e.proximo_bloque && <p className="tenue">Próximo bloque: {fechaHora(e.proximo_bloque.inicio)}</p>}

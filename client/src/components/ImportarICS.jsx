@@ -2,8 +2,25 @@ import { useState } from 'react';
 import { api, fechaHora, ESFUERZOS } from '../api.js';
 import { Error } from './comunes.jsx';
 import Icono from './Icono.jsx';
+import ConectarCalendario from './ConectarCalendario.jsx';
 
+// Versión 2: la opción recomendada es conectar el enlace (se sincroniza solo); subir el archivo sigue disponible.
 export default function ImportarICS({ onListo }) {
+  const [modo, setModo] = useState('enlace');
+  return (
+    <div className="importar">
+      <div className="segmentado">
+        <button type="button" className={modo === 'enlace' ? 'activo' : ''} onClick={() => setModo('enlace')}>Pegar enlace <span className="etiqueta-nueva">Nuevo</span></button>
+        <button type="button" className={modo === 'archivo' ? 'activo' : ''} onClick={() => setModo('archivo')}>Subir archivo .ics</button>
+      </div>
+      <div style={{ marginTop: 12 }}>
+        {modo === 'enlace' ? <ConectarCalendario onListo={(r) => onListo(r.creadas)} /> : <SubirArchivo onListo={onListo} />}
+      </div>
+    </div>
+  );
+}
+
+function SubirArchivo({ onListo }) {
   const [items, setItems] = useState(null);
   const [sel, setSel] = useState({});
   const [error, setError] = useState('');

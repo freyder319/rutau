@@ -25,7 +25,7 @@ export default function Apoyos() {
   return (
     <div className="pagina">
       <div className="cabecera-pagina">
-        <div><h1>Apoyos</h1><p className="tenue">No tienes que resolverlo solo. Estos son los apoyos a los que puedes acudir cuando el semáforo se pone en rojo.</p></div>
+        <div><h1>Apoyos y bienestar</h1><p className="tenue">No tienes que resolverlo solo. Aquí están el bienestar de tu universidad, el mensaje para pedir una prórroga, las monitorías y la financiación: a quién acudir cuando el semáforo se pone en rojo.</p></div>
       </div>
       <div className="grid-apoyos">
         {apoyos.map((a) => (

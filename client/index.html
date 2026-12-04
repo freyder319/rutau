@@ -9,6 +9,13 @@
     <link rel="icon" type="image/png" href="/icon-192.png" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <title>RutaU · Estudia y trabaja sin perder el semestre</title>
+    <script>
+      // Aplica el modo oscuro antes de pintar la página para evitar un destello blanco
+      try {
+        var t = localStorage.getItem('rutau_tema') || 'auto';
+        if (t === 'oscuro' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.tema = 'oscuro';
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

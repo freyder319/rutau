@@ -1,4 +1,4 @@
-# RutaU – MVP
+# RutaU – MVP (versión 2)
 
 Aplicación web progresiva (PWA) que convierte los turnos de trabajo y las fechas de entrega de un estudiante en un **plan de estudio semanal realista**, le avisa **72 y 24 horas antes** de cada entrega y muestra un **semáforo de avance** (verde, amarillo, rojo).
 
@@ -21,9 +21,27 @@ Proyecto del módulo *Emprendimiento de Base Tecnológica* – Politécnico Gran
 | Panel del equipo con métricas del piloto y exportación CSV | `server/src/routes/admin.js`, `client/src/pages/Admin.jsx` |
 | Modo "Probar con datos de ejemplo" (cuenta de invitado) | `server/src/services/demo.js` |
 
+## Novedades de la versión 2 (diciembre de 2026)
+
+Cada cambio sale de un hallazgo de la validación de la versión 1 (Tabla 19 del documento del proyecto).
+
+| Mejora | Por qué | Dónde está en el código |
+|---|---|---|
+| Tutorial de primer uso (6 pasos) y ayudas "¿qué significa?" en los términos | Dudas con "turno rotativo", semáforo y check-in | `client/src/components/Tutorial.jsx`, `Ayuda.jsx` |
+| Horario dibujado igual que Mi semana | Pedido de una vista proporcional y consistente | `client/src/pages/Horario.jsx`, `GET /api/franjas` |
+| Calendario del aula virtual por enlace (sincroniza cada 6 h) y materias en lote | La carga manual de 8 materias era tediosa | `server/src/services/calendario.js`, `POST /api/materias/lote` |
+| Avisos en el celular (Web Push) | Una app separada del correo pasa inadvertida | `server/src/services/push.js`, `client/public/sw.js` |
+| Correos por la API de Brevo y verificación del correo | Render gratis bloquea SMTP; nadie debe recibir avisos de una cuenta ajena | `server/src/services/correo.js`, `server/src/routes/auth.js` |
+| Horas ajustables por entrega | Los tres tamaños fijos no coinciden con el tiempo real | `client/src/components/FormEntrega.jsx` |
+| Modo oscuro (claro, oscuro o automático) | Pedido en la encuesta | `client/src/tema.js`, `styles.css` |
+| Nueva oferta Premium: 30 días gratis, $19.900 por semestre o $4.900 al mes | Nadie hizo clic con $7.900 al mes | `client/src/components/PremiumModal.jsx` |
+| Indicadores de la versión 2 en el Panel del equipo y corrección del indicador "entregas a tiempo" | Medir las mejoras sin mezclarlas con la versión 1 | `server/src/routes/admin.js` |
+
+Pruebas automáticas: `npm test` (planificador, semáforo, lectura .ics, sincronización segura del calendario y envío de correos).
+
 ## Tecnologías
 
-React 19 + Vite (PWA) · Node.js 22 + Express 5 (API REST) · PostgreSQL · JWT + bcrypt · node-cron + Nodemailer · node-ical · Render (servidor de pruebas) · Git y GitHub.
+React 19 + Vite (PWA) · Node.js 22 + Express 5 (API REST) · PostgreSQL · JWT + bcrypt · node-cron · Web Push (VAPID) · API de Brevo / Nodemailer · node-ical · Render (servidor de pruebas) · Git y GitHub.
 
 ## Ejecutar en local
 

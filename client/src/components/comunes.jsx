@@ -41,10 +41,10 @@ export function Anillo({ valor, etiqueta }) {
   return (
     <div className="anillo">
       <svg viewBox="0 0 80 80" width="88" height="88">
-        <circle cx="40" cy="40" r={r} stroke="#E3F1FB" strokeWidth="9" fill="none" />
+        <circle cx="40" cy="40" r={r} className="anillo-fondo" stroke="#E3F1FB" strokeWidth="9" fill="none" />
         <circle cx="40" cy="40" r={r} stroke="#1E9BD7" strokeWidth="9" fill="none" strokeLinecap="round"
           strokeDasharray={`${(v / 100) * c} ${c}`} transform="rotate(-90 40 40)" />
-        <text x="40" y="45" textAnchor="middle" fontSize="17" fontWeight="700" fill="#17324D">{valor === null ? '—' : `${v}%`}</text>
+        <text x="40" y="45" textAnchor="middle" fontSize="17" fontWeight="700" style={{ fill: 'var(--titulo)' }}>{valor === null ? '—' : `${v}%`}</text>
       </svg>
       <span>{etiqueta}</span>
     </div>

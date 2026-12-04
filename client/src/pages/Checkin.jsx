@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, fecha, hora } from '../api.js';
 import { Vacio } from '../components/comunes.jsx';
 import Icono from '../components/Icono.jsx';
+import Ayuda from '../components/Ayuda.jsx';
 
 export default function Checkin() {
   const [bloques, setBloques] = useState(null);
@@ -28,7 +29,7 @@ export default function Checkin() {
     <div className="pagina">
       <div className="cabecera-pagina">
         <div>
-          <h1>Check-in semanal</h1>
+          <h1>Check-in semanal <Ayuda termino="checkin" /></h1>
           <p className="tenue">Marca lo que cumpliste. Lo que no pudiste hacer vuelve a tu plan en las horas libres que te quedan.</p>
         </div>
       </div>

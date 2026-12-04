@@ -6,6 +6,10 @@ import { Semaforo, Chip, Anillo, Modal, Vacio } from '../components/comunes.jsx'
 import CalendarioSemana from '../components/CalendarioSemana.jsx';
 import Prorroga from '../components/Prorroga.jsx';
 import Icono from '../components/Icono.jsx';
+import Ayuda from '../components/Ayuda.jsx';
+import Tutorial from '../components/Tutorial.jsx';
+import AvisosCelular from '../components/AvisosCelular.jsx';
+import { estadoPush } from '../push.js';
 
 const TITULO = {
   verde: 'Vas al día',
@@ -26,6 +30,19 @@ export default function Semana() {
   const [bloque, setBloque] = useState(null);
   const [prorroga, setProrroga] = useState(false);
   const [error, setError] = useState('');
+  const [tutorial, setTutorial] = useState(!usuario?.tutorial_visto);
+  const [ofrecerPush, setOfrecerPush] = useState(false);
+
+  useEffect(() => {
+    let cerrado = false;
+    try { cerrado = localStorage.getItem('rutau_push_oferta') === 'cerrada'; } catch { /* sin almacenamiento */ }
+    if (cerrado) return;
+    estadoPush().then((e) => setOfrecerPush(e.soportado && !e.activo && e.permiso !== 'denied')).catch(() => {});
+  }, [tutorial]);
+  const cerrarOferta = () => {
+    try { localStorage.setItem('rutau_push_oferta', 'cerrada'); } catch { /* sin almacenamiento */ }
+    setOfrecerPush(false);
+  };
 
   const cargar = useCallback(() => api(`/plan?semana=${semana}`).then(setDatos).catch((e) => setError(e.message)), [semana]);
   useEffect(() => { cargar(); }, [cargar]);
@@ -65,13 +82,24 @@ export default function Semana() {
         </Vacio>
       )}
 
+      {!sinNada && ofrecerPush && !tutorial && (
+        <div className="aviso-push">
+          <Icono nombre="celular" />
+          <span><b>Nuevo:</b> recibe los avisos de 72 y 24 horas en tu celular, aunque no tengas RutaU abierta.</span>
+          <div className="acciones">
+            <AvisosCelular compacto onCambio={(on) => on && setTimeout(cerrarOferta, 2500)} />
+            <button className="btn btn-texto" onClick={cerrarOferta}>Ahora no</button>
+          </div>
+        </div>
+      )}
+
       {!sinNada && (
         <>
           <div className="resumen-grid">
             <section className={`tarjeta tarjeta-semaforo borde-${datos.semaforo}`}>
               <Semaforo color={datos.semaforo} grande />
               <div>
-                <h2>{TITULO[datos.semaforo]}</h2>
+                <h2>{TITULO[datos.semaforo]} <Ayuda termino="semaforo" /></h2>
                 <p>{DESCRIPCION[datos.semaforo]}</p>
                 {datos.sugerencias.length > 0 && (
                   <div className="sugerencias">
@@ -105,7 +133,7 @@ export default function Semana() {
 
           <section className="tarjeta">
             <div className="tarjeta-cabecera">
-              <h3>¿Qué hago primero?</h3>
+              <h3>Próximas actividades: ¿qué hago primero?</h3>
               <button className="btn btn-pequeno" onClick={() => nav(`/horario?semana=${lunesISO()}`)}><Icono nombre="recargar" size={16} /> Mi turno cambió</button>
             </div>
             {!datos.que_hacer_primero.length && <p className="tenue">No tienes bloques próximos. ¡Buen trabajo!</p>}
@@ -125,8 +153,8 @@ export default function Semana() {
 
           <section className="tarjeta">
             <div className="tarjeta-cabecera">
-              <h3>Plan de la semana</h3>
-              <span className="tenue">Toca un bloque para marcarlo</span>
+              <h3>Plan de la semana <Ayuda termino="bloque" /></h3>
+              <span className="tenue">Toca un bloque de estudio para marcarlo</span>
             </div>
             <CalendarioSemana semana={datos.semana} franjas={datos.franjas} bloques={datos.bloques} ahora={datos.ahora} onBloque={setBloque} />
           </section>
@@ -170,6 +198,7 @@ export default function Semana() {
           </div>
         </Modal>
       )}
+      {tutorial && <Tutorial onClose={() => setTutorial(false)} />}
       {prorroga && <Prorroga entrega={prorroga} nombre={usuario?.es_invitado ? '' : usuario?.nombre} onClose={() => setProrroga(false)} />}
     </div>
   );

@@ -1,6 +1,6 @@
 {
   "name": "rutau-server",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "description": "API de RutaU: planificador de estudio para estudiantes que trabajan",
@@ -20,6 +20,7 @@
     "node-cron": "^4.6.0",
     "node-ical": "^0.27.6",
     "nodemailer": "^10.6.0",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "web-push": "^3.6.7"
   }
 }

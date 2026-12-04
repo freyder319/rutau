@@ -5,6 +5,7 @@ import { vistaSemana, recalcularPlan } from '../services/plan.js';
 import { procesarRecordatorios, recordatorioPrueba } from '../services/recordatorios.js';
 import { cargarDatosDemo } from '../services/demo.js';
 import { fechaISO } from '../services/tiempo.js';
+import { clavePublica, guardarSuscripcion, borrarSuscripcion, enviarPush } from '../services/push.js';
 
 const r = Router();
 
@@ -75,6 +76,33 @@ r.post('/notificaciones/prueba', async (req, res) => {
   res.json(r2);
 });
 
+// ---------- Versión 2: avisos en el celular (Web Push) ----------
+r.get('/push/clave', (req, res) => res.json({ clave: clavePublica() }));
+
+r.get('/push/estado', async (req, res) => {
+  const { rows } = await query('SELECT COUNT(*)::int AS n FROM push_suscripciones WHERE usuario_id=$1', [req.usuario.id]);
+  res.json({ dispositivos: rows[0].n });
+});
+
+r.post('/push/suscribir', async (req, res) => {
+  try {
+    await guardarSuscripcion(req.usuario.id, req.body?.suscripcion, req.body?.dispositivo);
+  } catch (e) {
+    return res.status(400).json({ error: e.message });
+  }
+  await registrarEvento(req.usuario.id, 'push_activado', { dispositivo: req.body?.dispositivo?.slice(0, 60) || null });
+  const enviados = await enviarPush(req.usuario.id, {
+    titulo: 'Avisos activados', mensaje: 'Listo: te avisaremos en este dispositivo 72 y 24 horas antes de cada entrega.',
+  });
+  res.status(201).json({ ok: true, enviados });
+});
+
+r.post('/push/desuscribir', async (req, res) => {
+  if (req.body?.endpoint) await borrarSuscripcion(req.usuario.id, String(req.body.endpoint));
+  await registrarEvento(req.usuario.id, 'push_desactivado');
+  res.status(204).end();
+});
+
 // ---------- Apoyos ----------
 r.get('/apoyos', async (req, res) => {
   const { rows } = await query(
@@ -98,7 +126,9 @@ r.delete('/apoyos/:id', async (req, res) => {
 });
 
 // ---------- Eventos de uso (métricas de validación) ----------
-const EVENTOS_CLIENTE = new Set(['visita', 'premium_vista', 'premium_click', 'apoyo_click', 'prorroga_copiada', 'onboarding_completo']);
+const EVENTOS_CLIENTE = new Set(['visita', 'premium_vista', 'premium_click', 'apoyo_click', 'prorroga_copiada', 'onboarding_completo',
+  // Versión 2
+  'premium_interes', 'tema_cambiado', 'tutorial_abierto', 'push_rechazado', 'ayuda_abierta', 'instalar_app']);
 r.post('/eventos', async (req, res) => {
   const { tipo, meta } = req.body || {};
   if (!EVENTOS_CLIENTE.has(tipo)) return res.status(400).json({ error: 'Evento no permitido.' });

@@ -4,7 +4,28 @@ import { api, DIAS, fecha, lunesISO, sumarSemanas } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import FormTurno from '../components/FormTurno.jsx';
 import Icono from '../components/Icono.jsx';
+import Ayuda from '../components/Ayuda.jsx';
+import CalendarioSemana from '../components/CalendarioSemana.jsx';
 import { Error } from '../components/comunes.jsx';
+
+// Versión 2: el horario se dibuja igual que en Mi semana (bloques proporcionales a la hora),
+// para que la persona vea en el mismo formato sus turnos y su tiempo libre.
+function VistaSemana({ semana, habitual, version }) {
+  const [datos, setDatos] = useState(null);
+  useEffect(() => {
+    api(`/franjas?semana=${semana}${habitual ? '&habitual=1' : ''}`).then(setDatos).catch(() => setDatos(null));
+  }, [semana, habitual, version]);
+  if (!datos) return null;
+  return (
+    <section className="tarjeta">
+      <div className="tarjeta-cabecera">
+        <h3>{habitual ? 'Así se ve tu semana habitual' : `Así queda la semana del ${fecha(semana + 'T12:00:00')}`}</h3>
+        <span className="tenue">El espacio en blanco es tu tiempo libre para estudiar</span>
+      </div>
+      <CalendarioSemana semana={datos.semana} franjas={datos.franjas} bloques={[]} soloHorario />
+    </section>
+  );
+}
 
 function ListaTurnos({ turnos, onBorrar }) {
   if (!turnos.length) return <p className="tenue">Sin turnos registrados.</p>;
@@ -41,8 +62,9 @@ export default function Horario() {
   });
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
+  const [version, setVersion] = useState(0);
 
-  const cargar = useCallback(() => api('/turnos').then(setTurnos), []);
+  const cargar = useCallback(() => api('/turnos').then((t) => { setTurnos(t); setVersion((v) => v + 1); }), []);
   useEffect(() => { cargar(); }, [cargar]);
 
   const cambio = async (texto) => {
@@ -72,13 +94,13 @@ export default function Horario() {
   return (
     <div className="pagina">
       <div className="cabecera-pagina">
-        <div><h1>Horario</h1><p className="tenue">RutaU solo ubica bloques de estudio en tus horas libres.</p></div>
+        <div><h1>Horario <Ayuda termino="habitual" /></h1><p className="tenue">RutaU solo ubica bloques de estudio en tus horas libres.</p></div>
       </div>
       {msg && <div className="aviso aviso-ok">{msg}</div>}
 
       <div className="segmentado grande">
         <button className={tab === 'habitual' ? 'activo' : ''} onClick={() => setTab('habitual')}>Horario habitual</button>
-        <button className={tab === 'semana' ? 'activo' : ''} onClick={() => setTab('semana')}>Cambio de turno (rotativo)</button>
+        <button className={tab === 'semana' ? 'activo' : ''} onClick={() => setTab('semana')}>Mi turno cambió una semana</button>
         <button className={tab === 'prefs' ? 'activo' : ''} onClick={() => setTab('prefs')}>Mis horas de estudio</button>
       </div>
 
@@ -88,11 +110,12 @@ export default function Horario() {
           <section className="tarjeta"><h3>Tu semana habitual</h3><ListaTurnos turnos={habituales} onBorrar={borrar} /></section>
         </div>
       )}
+      {tab === 'habitual' && habituales.length > 0 && <VistaSemana semana={lunesISO()} habitual version={version} />}
 
       {tab === 'semana' && (
         <section className="tarjeta">
           <div className="tarjeta-cabecera">
-            <h3>¿Te cambiaron el turno?</h3>
+            <h3>¿Te cambiaron el turno? <Ayuda termino="rotativo" /></h3>
             <div className="nav-semana">
               <button className="btn-icono" onClick={() => setSemana(sumarSemanas(semana, -1))}><Icono nombre="izq" /></button>
               <span>Semana del {fecha(semana + 'T12:00:00')}</span>
@@ -116,6 +139,7 @@ export default function Horario() {
           )}
         </section>
       )}
+      {tab === 'semana' && <VistaSemana semana={semana} version={version} />}
 
       {tab === 'prefs' && (
         <section className="tarjeta estrecha">

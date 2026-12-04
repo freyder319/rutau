@@ -5,7 +5,18 @@ import Icono from '../components/Icono.jsx';
 export default function Materias() {
   const [materias, setMaterias] = useState([]);
   const [nombre, setNombre] = useState('');
+  const [varias, setVarias] = useState('');
+  const [msg, setMsg] = useState('');
   const cargar = () => api('/materias').then(setMaterias);
+  // Versión 2: pegar todas las materias de una vez
+  const agregarVarias = async (e) => {
+    e.preventDefault();
+    if (!varias.trim()) return;
+    const r = await api('/materias/lote', { method: 'POST', body: { texto: varias } });
+    setVarias('');
+    setMsg(`Agregamos ${r.creadas} materia${r.creadas === 1 ? '' : 's'}${r.omitidas ? ` (${r.omitidas} ya estaba${r.omitidas === 1 ? '' : 'n'})` : ''}.`);
+    cargar();
+  };
   useEffect(() => { cargar(); }, []);
 
   const agregar = async (e) => {
@@ -23,7 +34,16 @@ export default function Materias() {
   return (
     <div className="pagina">
       <div className="cabecera-pagina"><div><h1>Materias</h1><p className="tenue">Cada materia tiene un color para reconocerla en tu plan.</p></div></div>
+      {msg && <div className="aviso aviso-ok">{msg}</div>}
       <section className="tarjeta estrecha">
+        <h3>Agregar varias a la vez <span className="etiqueta-nueva">Nuevo</span></h3>
+        <form onSubmit={agregarVarias} className="formulario">
+          <textarea className="textarea-materias" value={varias} onChange={(e) => setVarias(e.target.value)}
+            placeholder={'Escribe o pega tus materias, una por línea:\nCálculo I\nFundamentos de Programación\nInglés II'} />
+          <button className="btn btn-primario" disabled={!varias.trim()}><Icono nombre="mas_circulo" size={18} /> Agregar todas</button>
+        </form>
+        <hr />
+        <h3>Agregar una</h3>
         <form onSubmit={agregar} className="en-linea">
           <input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre de la materia" />
           <button className="btn btn-primario"><Icono nombre="mas_circulo" size={18} /> Agregar</button>

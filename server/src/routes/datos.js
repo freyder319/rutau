@@ -3,11 +3,12 @@ import { Router } from 'express';
 import { query, registrarEvento } from '../db.js';
 import { HORAS_POR_ESFUERZO } from '../services/planner.js';
 import { leerICS } from '../services/ics.js';
-import { lunesDe, desdeISO, fechaISO } from '../services/tiempo.js';
+import { lunesDe, desdeISO, fechaISO, sumarDias } from '../services/tiempo.js';
+import { PALETA, importarItems, descargarICS, sincronizarUsuario, delSemestre } from '../services/calendario.js';
+import { turnosDelDia, intervaloDeTurno } from '../services/planner.js';
 
 const r = Router();
 const HORA_RE = /^\d{2}:\d{2}(:\d{2})?$/;
-const PALETA = ['#1E9BD7', '#E07A5F', '#2A9D8F', '#8E7CC3', '#F4A261', '#264653', '#E76F51', '#6A994E'];
 
 // ---------- Materias ----------
 r.get('/materias', async (req, res) => {
@@ -22,6 +23,29 @@ r.post('/materias', async (req, res) => {
   const { rows } = await query('INSERT INTO materias(usuario_id, nombre, color) VALUES ($1,$2,$3) RETURNING *',
     [req.usuario.id, nombre.trim().slice(0, 120), color || PALETA[n.rows[0].n % PALETA.length]]);
   res.status(201).json(rows[0]);
+});
+
+// Versión 2: cargar varias materias de una vez (una por línea o separadas por coma)
+r.post('/materias/lote', async (req, res) => {
+  const fuente = Array.isArray(req.body?.nombres) ? req.body.nombres.join('\n') : String(req.body?.texto || '');
+  const unicos = new Map();
+  for (const x of fuente.split(/[\n,;]+/).map((y) => y.replace(/^[\s•\-*\d.)]+/, '').trim())) {
+    if (x.length >= 2 && !unicos.has(x.toLowerCase())) unicos.set(x.toLowerCase(), x.slice(0, 120));
+  }
+  const nombres = [...unicos.values()].slice(0, 20);
+  if (!nombres.length) return res.status(400).json({ error: 'Escribe al menos una materia.' });
+  const existentes = (await query('SELECT nombre FROM materias WHERE usuario_id=$1', [req.usuario.id])).rows;
+  const ya = new Set(existentes.map((m) => m.nombre.toLowerCase()));
+  let n = existentes.length;
+  const creadas = [];
+  for (const nombre of nombres) {
+    if (ya.has(nombre.toLowerCase())) continue;
+    const { rows } = await query('INSERT INTO materias(usuario_id, nombre, color) VALUES ($1,$2,$3) RETURNING *',
+      [req.usuario.id, nombre, PALETA[n++ % PALETA.length]]);
+    creadas.push(rows[0]);
+  }
+  await registrarEvento(req.usuario.id, 'materias_lote', { creadas: creadas.length });
+  res.status(201).json({ creadas: creadas.length, omitidas: nombres.length - creadas.length, materias: creadas });
 });
 
 r.put('/materias/:id', async (req, res) => {
@@ -93,7 +117,20 @@ function validarEntrega(b) {
   if (!b.titulo?.trim()) return 'Escribe el nombre de la entrega.';
   if (!b.fecha_limite || Number.isNaN(new Date(b.fecha_limite).getTime())) return 'Indica la fecha y hora de entrega.';
   if (b.esfuerzo && !HORAS_POR_ESFUERZO[b.esfuerzo]) return 'Esfuerzo no válido.';
+  if (b.horas_estimadas !== undefined && b.horas_estimadas !== null && b.horas_estimadas !== '') {
+    const h = Number(b.horas_estimadas);
+    if (!(h >= 0.5 && h <= 60)) return 'Las horas deben estar entre 0,5 y 60.';
+  }
   return null;
+}
+
+/** Versión 2: el estudiante puede ajustar las horas; si no lo hace, se usan las del esfuerzo. */
+function horasDe(b) {
+  const esfuerzo = b.esfuerzo || 'mediana';
+  const porDefecto = HORAS_POR_ESFUERZO[esfuerzo];
+  const h = Number(b.horas_estimadas);
+  const horas = h >= 0.5 ? Math.round(h * 2) / 2 : porDefecto;
+  return { esfuerzo, horas, ajustadas: horas !== porDefecto };
 }
 
 r.get('/entregas', async (req, res) => {
@@ -107,13 +144,12 @@ r.post('/entregas', async (req, res) => {
   const b = req.body || {};
   const err = validarEntrega(b);
   if (err) return res.status(400).json({ error: err });
-  const esfuerzo = b.esfuerzo || 'mediana';
-  const horas = Number(b.horas_estimadas) > 0 ? Number(b.horas_estimadas) : HORAS_POR_ESFUERZO[esfuerzo];
+  const { esfuerzo, horas, ajustadas } = horasDe(b);
   const { rows } = await query(
-    `INSERT INTO entregas(usuario_id, materia_id, titulo, tipo, fecha_limite, esfuerzo, horas_estimadas)
-     VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
-    [req.usuario.id, b.materia_id || null, b.titulo.trim().slice(0, 200), b.tipo || 'tarea', b.fecha_limite, esfuerzo, horas]);
-  await registrarEvento(req.usuario.id, 'entrega_creada', { origen: 'manual' });
+    `INSERT INTO entregas(usuario_id, materia_id, titulo, tipo, fecha_limite, esfuerzo, horas_estimadas, horas_ajustadas)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
+    [req.usuario.id, b.materia_id || null, b.titulo.trim().slice(0, 200), b.tipo || 'tarea', b.fecha_limite, esfuerzo, horas, ajustadas]);
+  await registrarEvento(req.usuario.id, 'entrega_creada', { origen: 'manual', horas_ajustadas: ajustadas });
   res.status(201).json(rows[0]);
 });
 
@@ -121,14 +157,14 @@ r.put('/entregas/:id', async (req, res) => {
   const b = req.body || {};
   const err = validarEntrega(b);
   if (err) return res.status(400).json({ error: err });
-  const esfuerzo = b.esfuerzo || 'mediana';
-  const horas = Number(b.horas_estimadas) > 0 ? Number(b.horas_estimadas) : HORAS_POR_ESFUERZO[esfuerzo];
+  const { esfuerzo, horas, ajustadas } = horasDe(b);
   const { rows } = await query(
-    `UPDATE entregas SET materia_id=$3, titulo=$4, tipo=$5, fecha_limite=$6, esfuerzo=$7, horas_estimadas=$8
+    `UPDATE entregas SET materia_id=$3, titulo=$4, tipo=$5, fecha_limite=$6, esfuerzo=$7, horas_estimadas=$8, horas_ajustadas=$9
      WHERE id=$1 AND usuario_id=$2 RETURNING *`,
     [req.params.id, req.usuario.id, b.materia_id || null, b.titulo.trim().slice(0, 200), b.tipo || 'tarea',
-      b.fecha_limite, esfuerzo, horas]);
+      b.fecha_limite, esfuerzo, horas, ajustadas]);
   if (!rows.length) return res.status(404).json({ error: 'Entrega no encontrada.' });
+  if (ajustadas) await registrarEvento(req.usuario.id, 'horas_ajustadas', { horas });
   res.json(rows[0]);
 });
 
@@ -166,34 +202,60 @@ r.post('/entregas/ics/previsualizar', async (req, res) => {
 
 r.post('/entregas/ics/importar', async (req, res) => {
   const items = Array.isArray(req.body?.items) ? req.body.items.slice(0, 200) : [];
-  const uid = req.usuario.id;
-  const materias = Object.fromEntries((await query('SELECT id, nombre FROM materias WHERE usuario_id=$1', [uid]))
-    .rows.map((m) => [m.nombre.toLowerCase(), m.id]));
-  let creadas = 0;
-  for (const it of items) {
-    if (validarEntrega(it)) continue;
-    const dup = await query('SELECT 1 FROM entregas WHERE usuario_id=$1 AND uid_ics=$2', [uid, it.uid]);
-    if (dup.rowCount) continue;
-    let materiaId = null;
-    if (it.materia) {
-      const k = it.materia.toLowerCase();
-      if (!materias[k]) {
-        const n = Object.keys(materias).length;
-        const m = await query('INSERT INTO materias(usuario_id, nombre, color) VALUES ($1,$2,$3) RETURNING id',
-          [uid, it.materia.slice(0, 120), PALETA[n % PALETA.length]]);
-        materias[k] = m.rows[0].id;
-      }
-      materiaId = materias[k];
-    }
-    const esfuerzo = HORAS_POR_ESFUERZO[it.esfuerzo] ? it.esfuerzo : 'mediana';
-    await query(
-      `INSERT INTO entregas(usuario_id, materia_id, titulo, tipo, fecha_limite, esfuerzo, horas_estimadas, origen, uid_ics)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,'ics',$8)`,
-      [uid, materiaId, it.titulo.slice(0, 200), it.tipo || 'tarea', it.fecha_limite, esfuerzo, HORAS_POR_ESFUERZO[esfuerzo], it.uid]);
-    creadas++;
+  const r2 = await importarItems(req.usuario.id, items);
+  await registrarEvento(req.usuario.id, 'ics_importado', { creadas: r2.creadas });
+  res.json(r2);
+});
+
+// ---------- Versión 2: calendario del aula virtual por enlace (se sincroniza solo) ----------
+r.get('/calendario', async (req, res) => {
+  const u = req.usuario;
+  res.json({ url: u.ics_url, sincronizado_en: u.ics_sincronizado_en, error: u.ics_error });
+});
+
+r.post('/calendario', async (req, res) => {
+  const enlace = String(req.body?.url || '').trim();
+  let items;
+  try {
+    items = delSemestre(leerICS(await descargarICS(enlace)));
+  } catch (e) {
+    return res.status(400).json({ error: e.message });
   }
-  await registrarEvento(uid, 'ics_importado', { creadas });
-  res.json({ creadas });
+  const limpio = enlace.replace(/^webcal:\/\//i, 'https://').slice(0, 600);
+  await query('UPDATE usuarios SET ics_url=$2, ics_sincronizado_en=NOW(), ics_error=NULL WHERE id=$1', [req.usuario.id, limpio]);
+  const r2 = await importarItems(req.usuario.id, items, { actualizar: true });
+  await registrarEvento(req.usuario.id, 'calendario_conectado', { creadas: r2.creadas, materias: r2.materiasNuevas });
+  res.json({ ...r2, encontradas: items.length });
+});
+
+r.post('/calendario/sincronizar', async (req, res) => {
+  try {
+    const r2 = await sincronizarUsuario(req.usuario.id);
+    if (!r2) return res.status(400).json({ error: 'Primero conecta el enlace de tu calendario.' });
+    await registrarEvento(req.usuario.id, 'calendario_sincronizado', { ...r2, automatico: false });
+    res.json(r2);
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
+r.delete('/calendario', async (req, res) => {
+  await query('UPDATE usuarios SET ics_url=NULL, ics_sincronizado_en=NULL, ics_error=NULL WHERE id=$1', [req.usuario.id]);
+  res.status(204).end();
+});
+
+// ---------- Versión 2: franjas de la semana para el calendario de la página Horario ----------
+r.get('/franjas', async (req, res) => {
+  const { rows } = await query('SELECT * FROM turnos WHERE usuario_id=$1', [req.usuario.id]);
+  const habitual = req.query.habitual === '1';
+  const turnos = habitual ? rows.filter((t) => !t.semana) : rows;
+  const lunes = lunesDe(req.query.semana ? desdeISO(String(req.query.semana)) : new Date());
+  const franjas = [];
+  for (let d = 0; d < 7; d++) {
+    const dia = sumarDias(lunes, d);
+    for (const t of turnosDelDia(turnos, dia)) franjas.push({ ...intervaloDeTurno(t, dia), especifico: Boolean(t.semana) });
+  }
+  res.json({ semana: fechaISO(lunes), franjas });
 });
 
 export default r;

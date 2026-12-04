@@ -40,10 +40,42 @@ function Barras({ dist, etiquetas = {} }) {
   );
 }
 
+const FUNCIONES = { whatsapp: 'WhatsApp', estadisticas: 'Estadísticas', varias_semanas: 'Varias semanas', resumen_diario: 'Resumen diario' };
+
+/** Versión 2: indicadores de las mejoras con las personas que entraron desde el lanzamiento de la v2. */
+function SeccionV2({ v, desde, setDesde, onActualizar }) {
+  const p = (x) => (x === null || x === undefined ? '—' : `${x} %`);
+  return (
+    <section className="tarjeta metricas-v2">
+      <div className="tarjeta-cabecera">
+        <h3>Versión 2: validación de las mejoras</h3>
+        <label className="en-linea">Desde
+          <input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} />
+          <button className="btn btn-pequeno" onClick={onActualizar}>Ver</button>
+        </label>
+      </div>
+      <p className="tenue">{v.usuarios.total} personas desde el {v.desde}: {v.usuarios.registrados} con cuenta y {v.usuarios.invitados} con datos de ejemplo.</p>
+      <div className="grid-metricas">
+        <Tarjeta titulo="Completaron el tutorial" valor={p(v.tutorial.porcentaje)} detalle={`${v.tutorial.completos} de ${v.tutorial.mostrados} que lo vieron`} />
+        <Tarjeta titulo="Configuración inicial completa" valor={p(v.onboarding.porcentaje)} detalle={`${v.onboarding.completos} de ${v.onboarding.registrados} con cuenta`} />
+        <Tarjeta titulo="Avisos en el celular" valor={p(v.push.porcentaje)} detalle={`${v.push.usuarios} personas los activaron`} />
+        <Tarjeta titulo="Correo confirmado" valor={p(v.correo.porcentaje)} detalle={`${v.correo.verificados} de ${v.correo.base} con cuenta`} />
+        <Tarjeta titulo="Calendario conectado" valor={v.calendario.conectados} detalle={`${v.calendario.importaron_archivo} subieron archivo .ics · ${v.materias_lote} cargaron materias en lote`} />
+        <Tarjeta titulo="Horas ajustadas" valor={p(v.horas.porcentaje)} detalle={`${v.horas.ajustadas} de ${v.horas.manuales} entregas escritas`} />
+        <Tarjeta titulo="Usaron modo oscuro" valor={v.modo_oscuro} detalle="personas" />
+        <Tarjeta titulo="Uso 3+ días" valor={p(v.uso.porcentaje_tres_o_mas)} detalle={`${v.uso.tres_o_mas} de ${v.uso.base} · ${v.uso.dias_promedio} días en promedio · ${v.checkin} hicieron check-in`} />
+        <Tarjeta titulo="Premium v2 (30 días gratis)" valor={p(v.premium.porcentaje)} detalle={`${v.premium.clics} clics · ${v.premium.vistas} vieron la oferta · ${v.premium.intereses} eligieron función`} />
+      </div>
+      <button className="btn" onClick={() => descargar('/admin/premium.csv', 'rutau_premium.csv')}><Icono nombre="descargar" size={18} /> Premium CSV ({Object.values(FUNCIONES).join(', ')})</button>
+    </section>
+  );
+}
+
 export default function Admin() {
   const [m, setM] = useState(null);
-  const cargar = () => api('/admin/metricas').then(setM);
-  useEffect(() => { cargar(); }, []);
+  const [desde, setDesde] = useState('');
+  const cargar = () => api(`/admin/metricas${desde ? `?desde=${desde}` : ''}`).then((r) => { setM(r); if (!desde) setDesde(r.version2?.desde || ''); });
+  useEffect(() => { cargar(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!m) return <div className="cargando">Calculando métricas…</div>;
   const p = (v) => (v === null || v === undefined ? '—' : `${v} %`);
 
@@ -66,6 +98,8 @@ export default function Admin() {
         <Tarjeta titulo="Bloques cumplidos" valor={p(m.bloques.porcentaje_cumplimiento)} detalle={`${m.bloques.cumplidos} cumplidos · ${m.bloques.no_cumplidos} no cumplidos`} />
         <Tarjeta titulo='Clic en "Quiero Premium"' valor={p(m.premium.porcentaje)} detalle={`${m.premium.usuarios} personas · ${m.premium.vistas} vieron la oferta`} />
       </div>
+
+      {m.version2 && <SeccionV2 v={m.version2} desde={desde} setDesde={setDesde} onActualizar={cargar} />}
 
       <section className="tarjeta">
         <h3>Hipótesis del piloto</h3>

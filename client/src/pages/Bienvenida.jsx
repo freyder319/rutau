@@ -4,7 +4,9 @@ import { api, evento, DIAS_CORTOS, fechaHora } from '../api.js';
 import FormTurno from '../components/FormTurno.jsx';
 import FormEntrega from '../components/FormEntrega.jsx';
 import ImportarICS from '../components/ImportarICS.jsx';
+import ConectarCalendario from '../components/ConectarCalendario.jsx';
 import Icono from '../components/Icono.jsx';
+import Ayuda from '../components/Ayuda.jsx';
 
 const PASOS = ['Tus materias', 'Tu horario de trabajo', 'Tus entregas'];
 
@@ -16,15 +18,17 @@ export default function Bienvenida() {
   const [entregas, setEntregas] = useState([]);
   const [nombre, setNombre] = useState('');
   const [modoIcs, setModoIcs] = useState(false);
+  const [carga, setCarga] = useState('aula'); // Versión 2: aula virtual (recomendado) o escribirlas
 
   const cargar = () => Promise.all([api('/materias'), api('/turnos'), api('/entregas')])
     .then(([m, t, e]) => { setMaterias(m); setTurnos(t.filter((x) => !x.semana)); setEntregas(e); });
   useEffect(() => { cargar(); }, []);
 
-  const agregarMateria = async (e) => {
+  // Versión 2: todas las materias de una vez (una por línea)
+  const agregarMaterias = async (e) => {
     e.preventDefault();
     if (!nombre.trim()) return;
-    await api('/materias', { method: 'POST', body: { nombre } });
+    await api('/materias/lote', { method: 'POST', body: { texto: nombre } });
     setNombre('');
     cargar();
   };
@@ -51,10 +55,24 @@ export default function Bienvenida() {
       {paso === 0 && (
         <section className="tarjeta">
           <h3>¿Qué materias estás viendo este semestre?</h3>
-          <form onSubmit={agregarMateria} className="en-linea">
-            <input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej.: Cálculo I" />
-            <button className="btn btn-primario"><Icono nombre="mas_circulo" size={18} /> Agregar</button>
-          </form>
+          <div className="opciones-carga">
+            <button type="button" className={`opcion-carga ${carga === 'aula' ? 'activa' : ''}`} onClick={() => setCarga('aula')}>
+              <b><Icono nombre="enlace" size={18} /> Traerlas de mi aula virtual</b>
+              <span className="tenue">Recomendado. Trae tus materias y tus entregas con fechas, y se actualiza solo.</span>
+            </button>
+            <button type="button" className={`opcion-carga ${carga === 'escribir' ? 'activa' : ''}`} onClick={() => setCarga('escribir')}>
+              <b><Icono nombre="editar" size={18} /> Escribirlas</b>
+              <span className="tenue">Escribe o pega todas tus materias de una vez, una por línea.</span>
+            </button>
+          </div>
+          {carga === 'aula' && <ConectarCalendario onListo={cargar} />}
+          {carga === 'escribir' && (
+            <form onSubmit={agregarMaterias} className="formulario">
+              <textarea className="textarea-materias" value={nombre} onChange={(e) => setNombre(e.target.value)}
+                placeholder={'Cálculo I\nFundamentos de Programación\nInglés II'} />
+              <button className="btn btn-primario" disabled={!nombre.trim()}><Icono nombre="mas_circulo" size={18} /> Agregar materias</button>
+            </form>
+          )}
           <div className="chips-materias">
             {materias.map((m) => <span key={m.id} className="chip-materia" style={{ '--c': m.color }}>{m.nombre}</span>)}
           </div>
@@ -67,8 +85,8 @@ export default function Bienvenida() {
 
       {paso === 1 && (
         <section className="tarjeta">
-          <h3>¿Cuándo trabajas?</h3>
-          <p className="tenue">Agrega tus turnos. Si tu horario cambia cada semana, registra el de esta semana; luego podrás ajustarlo semana a semana.</p>
+          <h3>¿Cuándo trabajas? <Ayuda termino="habitual" /></h3>
+          <p className="tenue">Agrega los turnos que se repiten cada semana. Si te cambian el turno alguna semana (turno rotativo), después lo ajustas en Horario con "Mi turno cambió".</p>
           <FormTurno onGuardado={cargar} />
           {turnos.length > 0 && (
             <ul className="lista-simple">
@@ -87,9 +105,10 @@ export default function Bienvenida() {
       {paso === 2 && (
         <section className="tarjeta">
           <h3>¿Qué tienes que entregar?</h3>
+          {entregas.length > 0 && <p className="tenue">Ya tienes {entregas.length} entrega{entregas.length === 1 ? '' : 's'}. Puedes agregar las que falten o generar tu plan.</p>}
           <div className="segmentado">
             <button className={!modoIcs ? 'activo' : ''} onClick={() => setModoIcs(false)}>Escribirlas</button>
-            <button className={modoIcs ? 'activo' : ''} onClick={() => setModoIcs(true)}>Importar calendario (.ics)</button>
+            <button className={modoIcs ? 'activo' : ''} onClick={() => setModoIcs(true)}>Traer de mi aula virtual</button>
           </div>
           {modoIcs
             ? <ImportarICS onListo={() => { setModoIcs(false); cargar(); }} />

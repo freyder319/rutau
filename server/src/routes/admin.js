@@ -33,8 +33,9 @@ async function metricas() {
             COALESCE(ROUND(AVG(d)::numeric, 1), 0)::float AS dias_promedio FROM dias`, p)).rows[0];
 
   const entregas = (await query(
-    `SELECT COUNT(*) FILTER (WHERE e.estado='entregada')::int AS entregadas,
-            COUNT(*) FILTER (WHERE e.estado='entregada' AND e.entregada_en <= e.fecha_limite)::int AS a_tiempo,
+    // Versión 2: se excluyen las entregas precargadas de los datos de ejemplo, que inflaban el indicador
+    `SELECT COUNT(*) FILTER (WHERE e.estado='entregada' AND e.origen<>'demo')::int AS entregadas,
+            COUNT(*) FILTER (WHERE e.estado='entregada' AND e.origen<>'demo' AND e.entregada_en <= e.fecha_limite)::int AS a_tiempo,
             COUNT(*) FILTER (WHERE e.estado='pendiente' AND e.fecha_limite < NOW())::int AS vencidas,
             COUNT(*) FILTER (WHERE e.origen='ics')::int AS importadas,
             COUNT(*) FILTER (WHERE e.origen<>'demo')::int AS creadas_por_usuarios
@@ -101,7 +102,68 @@ async function metricas() {
   };
 }
 
-r.get('/metricas', async (req, res) => res.json(await metricas()));
+/**
+ * Versión 2: indicadores de las mejoras, medidos solo con las personas que entraron desde `desde`
+ * (por defecto, la fecha de lanzamiento de la versión 2 definida en V2_DESDE).
+ */
+async function metricasV2(desde) {
+  const p = [ADMINS, desde];
+  const NUEVOS = `${SIN_EQUIPO} AND u.creado_en >= $2::date`;
+  const uno = async (sql) => (await query(sql, p)).rows[0];
+  const usuarios = await uno(`SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE es_invitado)::int AS invitados,
+      COUNT(*) FILTER (WHERE NOT es_invitado)::int AS registrados FROM usuarios u WHERE ${NUEVOS}`);
+  const ev = Object.fromEntries((await query(
+    `SELECT ev.tipo, COUNT(DISTINCT ev.usuario_id)::int AS usuarios, COUNT(*)::int AS total
+     FROM eventos ev JOIN usuarios u ON u.id=ev.usuario_id WHERE ${NUEVOS} GROUP BY ev.tipo`, p)).rows.map((x) => [x.tipo, x]));
+  const n = (t) => ev[t]?.usuarios || 0;
+  const verif = await uno(`SELECT COUNT(*)::int AS base, COUNT(*) FILTER (WHERE correo_verificado_en IS NOT NULL)::int AS verificados
+      FROM usuarios u WHERE ${NUEVOS} AND NOT es_invitado`);
+  const horas = await uno(`SELECT COUNT(*) FILTER (WHERE e.origen='manual')::int AS manuales,
+      COUNT(*) FILTER (WHERE e.origen='manual' AND e.horas_ajustadas)::int AS ajustadas
+      FROM entregas e JOIN usuarios u ON u.id=e.usuario_id WHERE ${NUEVOS}`);
+  const premiumV2 = await uno(`SELECT COUNT(DISTINCT ev.usuario_id)::int AS usuarios FROM eventos ev JOIN usuarios u ON u.id=ev.usuario_id
+      WHERE ${NUEVOS} AND ev.tipo='premium_click' AND ev.meta->>'version'='2'`);
+  const oscuro = await uno(`SELECT COUNT(DISTINCT ev.usuario_id)::int AS usuarios FROM eventos ev JOIN usuarios u ON u.id=ev.usuario_id
+      WHERE ${NUEVOS} AND ev.tipo='tema_cambiado' AND ev.meta->>'tema'='oscuro'`);
+  const uso = await uno(`WITH dias AS (
+       SELECT u.id, COUNT(DISTINCT (ev.creado_en AT TIME ZONE 'America/Bogota')::date) AS d
+       FROM usuarios u JOIN eventos ev ON ev.usuario_id=u.id WHERE ${NUEVOS} GROUP BY u.id)
+     SELECT COUNT(*)::int AS base, COUNT(*) FILTER (WHERE d >= 3)::int AS tres_o_mas,
+            COALESCE(ROUND(AVG(d)::numeric, 1), 0)::float AS dias_promedio FROM dias`);
+  const tutorialVisto = n('tutorial_completo') + n('tutorial_omitido');
+  return {
+    desde,
+    usuarios,
+    tutorial: { mostrados: tutorialVisto, completos: n('tutorial_completo'), porcentaje: pct(n('tutorial_completo'), tutorialVisto) },
+    onboarding: { completos: n('onboarding_completo'), registrados: usuarios.registrados,
+      porcentaje: pct(n('onboarding_completo'), usuarios.registrados) },
+    push: { usuarios: n('push_activado'), porcentaje: pct(n('push_activado'), usuarios.total) },
+    correo: { ...verif, porcentaje: pct(verif.verificados, verif.base) },
+    calendario: { conectados: n('calendario_conectado'), importaron_archivo: n('ics_importado') },
+    materias_lote: n('materias_lote'),
+    horas: { ...horas, porcentaje: pct(horas.ajustadas, horas.manuales) },
+    modo_oscuro: oscuro.usuarios,
+    checkin: n('checkin'),
+    premium: { vistas: n('premium_vista'), clics: premiumV2.usuarios, porcentaje: pct(premiumV2.usuarios, usuarios.total),
+      intereses: n('premium_interes') },
+    uso: { ...uso, porcentaje_tres_o_mas: pct(uso.tres_o_mas, uso.base) },
+  };
+}
+
+r.get('/metricas', async (req, res) => {
+  const desde = /^\d{4}-\d{2}-\d{2}$/.test(req.query.desde || '') ? req.query.desde : (process.env.V2_DESDE || '2026-12-03');
+  res.json({ ...(await metricas()), version2: await metricasV2(desde) });
+});
+
+r.get('/premium.csv', async (req, res) => {
+  // Respuestas a la nueva oferta Premium (versión 2), sin datos personales
+  const { rows } = await query(
+    `SELECT ev.creado_en, ev.tipo, ev.meta->>'plan' AS plan, ev.meta->>'precio' AS precio, ev.meta->>'funcion' AS funcion,
+       CASE WHEN u.es_invitado THEN 'invitado' ELSE 'registrado' END AS tipo_usuario
+     FROM eventos ev JOIN usuarios u ON u.id=ev.usuario_id
+     WHERE ${SIN_EQUIPO} AND ev.tipo IN ('premium_click','premium_interes') ORDER BY ev.creado_en`, [ADMINS]);
+  res.type('text/csv').attachment('rutau_premium.csv').send(csv(rows));
+});
 
 function csv(filas) {
   if (!filas.length) return '';

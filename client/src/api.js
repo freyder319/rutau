@@ -68,7 +68,12 @@ export const ESFUERZOS = {
   mediana: { nombre: 'Mediana', horas: 4 },
   grande: { nombre: 'Grande', horas: 8 },
 };
-export const PRECIO_PREMIUM = '7.900';
+export const PRECIO_PREMIUM = '7.900'; // versión 1 (sin clics en la validación)
+// Versión 2: nueva oferta con prueba gratis y plan por semestre
+export const PLANES_PREMIUM = {
+  semestral: { nombre: 'Semestre (6 meses)', precio: '19.900', detalle: '≈ $3.300 al mes', insignia: 'Ahorra 32 %' },
+  mensual: { nombre: 'Mensual', precio: '4.900', detalle: 'cancela cuando quieras' },
+};
 
 export function lunesISO(d = new Date()) {
   const x = new Date(d);
