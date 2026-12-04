@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { api, evento } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { Error } from '../components/comunes.jsx';
@@ -25,6 +25,8 @@ export default function Perfil() {
     semestre: usuario.semestre || '', recordatorios_correo: usuario.recordatorios_correo,
   });
   const [msg, setMsg] = useState('');
+  // El resultado del recordatorio de prueba se muestra junto al botón (antes salía arriba y no se veía)
+  const [prueba, setPrueba] = useState({ estado: '', texto: '' });
   const [error, setError] = useState('');
 
   const guardar = async (e) => {
@@ -34,11 +36,18 @@ export default function Perfil() {
       setUsuario(r.usuario); setMsg('Datos guardados.');
     } catch (err) { setError(err.message); }
   };
-  const prueba = async () => {
-    const r = await api('/notificaciones/prueba', { method: 'POST' });
-    const canales = ['la campana', r.push ? 'tu celular' : null, r.correo ? 'tu correo' : null].filter(Boolean);
-    setMsg(r.ok ? `Te enviamos un recordatorio de prueba a ${canales.join(', ').replace(/, ([^,]*)$/, ' y $1')}.` : r.motivo);
+  const enviarPrueba = async () => {
+    setPrueba({ estado: 'enviando', texto: '' });
+    try {
+      const r = await api('/notificaciones/prueba', { method: 'POST' });
+      if (!r.ok) return setPrueba({ estado: 'sin_entregas', texto: r.motivo });
+      const canales = ['la campana', r.push ? 'tu celular' : null, r.correo ? 'tu correo' : null].filter(Boolean);
+      setPrueba({ estado: 'ok', texto: `Listo: te enviamos un recordatorio de prueba a ${canales.join(', ').replace(/, ([^,]*)$/, ' y $1')}.` });
+    } catch (err) {
+      setPrueba({ estado: 'error', texto: err.message });
+    }
   };
+
   const demo = async () => {
     if (!window.confirm('Esto reemplaza tus materias, turnos y entregas por datos de ejemplo. ¿Continuar?')) return;
     await api('/demo/cargar', { method: 'POST' });
@@ -96,7 +105,16 @@ export default function Perfil() {
         <section className="tarjeta">
           <h3>Herramientas</h3>
           <p className="tenue">Envía un recordatorio de prueba de tu entrega más próxima para ver cómo llegan los avisos.</p>
-          <button className="btn" onClick={prueba}>Enviar recordatorio de prueba</button>
+          <button className="btn" onClick={enviarPrueba} disabled={prueba.estado === 'enviando'}>
+            {prueba.estado === 'enviando' ? 'Enviando…' : 'Enviar recordatorio de prueba'}
+          </button>
+          {prueba.estado === 'ok' && <p className="aviso aviso-ok" style={{ marginTop: 10 }}>{prueba.texto}</p>}
+          {prueba.estado === 'sin_entregas' && (
+            <p className="aviso aviso-checkin" style={{ marginTop: 10 }}>
+              Para probar el aviso necesitas al menos una entrega pendiente. <Link to="/entregas">Agrega una entrega</Link> y vuelve a intentarlo.
+            </p>
+          )}
+          {prueba.estado === 'error' && <p className="error" style={{ marginTop: 10 }}>{prueba.texto}</p>}
           <hr />
           <p className="tenue">¿Quieres repasar cómo funciona RutaU?</p>
           <button className="btn" onClick={() => { evento('tutorial_abierto', { desde: 'perfil' }); setTutorial(true); }}><Icono nombre="libro" size={18} /> Ver tutorial</button>
